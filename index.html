@@ -487,12 +487,12 @@ function playerHit(damageAmount) {
     else if (player.shields <= 0) {
         if (player.shields == 0){
                 CelestialDialogue("YOU FOUGHT IN VAIN", 3000);
+                player.isDead = true;
+                console.log("💀 [STATUS LOG] Player is DEAD. Game Over.");
         }
         player.shields = 0;
-        player.isDead = true;
-        
+        console.log("STATUS: One final chance.");
         // DEV LOG: Tells you the exact moment you flatlined
-        console.log("💀 [STATUS LOG] Player is DEAD. Game Over.");
     }
 }
 
