@@ -192,7 +192,7 @@ let warningCircles = [];
 let PinkSpamTimer = 0;
 let activeExplosions = []; // Holds the expanding blast rings
 let spikySpheres = [];
-
+let breaktime = 120;
 //// dash ////
 window.addEventListener("keydown", (e) => {
     let keyName = e.key.toLowerCase();
@@ -1434,6 +1434,10 @@ let Phase2 = ["FUTILE", "VIMP", "SUPERCUTTER", "CEASE", "BITTER", "SILENCE1", "V
 let phase = 1;
     let Test = ["CEASE", "CEASECUTTER"];
     function updateBossCombo() {
+        if (breaktime > 0){
+                breaktime--;
+                return;
+        }
         if (player.isDead == true){
         return;
         }
