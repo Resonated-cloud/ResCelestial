@@ -485,6 +485,9 @@ function playerHit(damageAmount) {
     console.log("CRITICAL BREAK! LAST STAND TRIGGERED. +1 SHIELD EXTENSION.");
     }
     else if (player.shields <= 0) {
+        if (player.shields == 0){
+                CelestialDialogue("YOU FOUGHT IN VAIN", 3000);
+        }
         player.shields = 0;
         player.isDead = true;
         
@@ -1431,6 +1434,9 @@ let Phase2 = ["FUTILE", "VIMP", "SUPERCUTTER", "CEASE", "BITTER", "SILENCE1", "V
 let phase = 1;
     let Test = ["CEASE", "CEASECUTTER"];
     function updateBossCombo() {
+        if (player.isDead == true){
+        return;
+        }
     if (boss.transitionTimer > 0) {
         boss.transitionTimer--;
         if (boss.transitionTimer === 0) {
