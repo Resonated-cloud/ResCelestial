@@ -485,12 +485,12 @@ function playerHit(damageAmount) {
     console.log("CRITICAL BREAK! LAST STAND TRIGGERED. +1 SHIELD EXTENSION.");
     }
     else if (player.shields <= 0) {
-        if (player.shields == 0){
+        if (player.shields == -1){
                 CelestialDialogue("YOU FOUGHT IN VAIN", 3000);
                 player.isDead = true;
                 console.log("💀 [STATUS LOG] Player is DEAD. Game Over.");
+                player.shields = -1;
         }
-        player.shields = 0;
         console.log("STATUS: One final chance.");
         // DEV LOG: Tells you the exact moment you flatlined
     }
