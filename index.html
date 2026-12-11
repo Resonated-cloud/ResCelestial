@@ -63,6 +63,9 @@
         height: 600,  // Match this to your canvas.height
         lerpFactor: 0.1 // Control camera weight (0.1 = smooth delay, 1 = perfectly rigid)
     };
+
+    
+
     const phase2Bg = new Image();
     phase2Bg.src = "Image/Celestial_Phase2Skybox_Default.png"; // Replace with your actual image path
     const subtitleElement = document.getElementById('bossSubtitle');
@@ -168,6 +171,186 @@
     maxBrightness: 70   // Custom brightness booster scale
 };
 
+const settings = {
+    isOpen: false,
+    musicEnabled: true,
+    listeningAction: null, // Holds the key name currently being rebound (e.g., 'dash')
+    keybinds: {
+        up: 'W',
+        down: 'S',
+        left: 'A',
+        right: 'D',
+        dash: 'Q',        // Spacebar
+        magnet: 'E',
+        toggleMusic: 'M',
+        pause: 'Escape'
+    }
+};
+
+// Helper to display clean key names on buttons
+function formatKeyName(key) {
+    if (key === ' ') return 'SPACE';
+    if (key === 'Escape') return 'ESC';
+    return key.toUpperCase();
+}
+
+
+
+function toggleMusic() {
+    settings.musicEnabled = !settings.musicEnabled;
+    // Update all your music tracks here
+    const tracks = [typeof bgMusic !== 'undefined' ? bgMusic : null];
+    tracks.forEach(track => {
+        if (!track) return;
+        if (settings.musicEnabled) track.play().catch(() => {});
+        else track.pause();
+    });
+}
+
+// Stores clickable hitboxes generated each frame
+let settingsHitboxes = [];
+
+function drawSettingsGUI(ctx) {
+    settingsHitboxes = [];
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    const dpr = ctx.canvas.clientWidth > 0 ? (ctx.canvas.width / ctx.canvas.clientWidth) : 1;
+    ctx.scale(dpr, dpr);
+
+    const sw = ctx.canvas.clientWidth;
+    const sh = ctx.canvas.clientHeight;
+
+    // --- TOP-RIGHT GEAR / SETTINGS BUTTON ---
+    const gearBtn = { x: sw - 125, y: 20, w: 105, h: 34, action: 'toggleModal' };
+    settingsHitboxes.push(gearBtn);
+
+    ctx.fillStyle = 'rgba(17, 11, 20, 0.88)';
+    ctx.strokeStyle = settings.isOpen ? '#ff3cb4' : '#7e22ce';
+    ctx.lineWidth = 2;
+    ctx.fillRect(gearBtn.x, gearBtn.y, gearBtn.w, gearBtn.h);
+    ctx.strokeRect(gearBtn.x, gearBtn.y, gearBtn.w, gearBtn.h);
+
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(settings.isOpen ? '[ESC] CLOSE' : 'SETTINGS', gearBtn.x + gearBtn.w / 2, gearBtn.y + gearBtn.h / 2);
+
+    if (!settings.isOpen) {
+        ctx.restore();
+        return;
+    }
+
+    // --- DARK BACKDROP OVERLAY ---
+    ctx.fillStyle = 'rgba(8, 5, 12, 0.78)';
+    ctx.fillRect(0, 0, sw, sh);
+
+    // --- CENTER SETTINGS PANEL ---
+    const panelW = 380;
+    const panelH = 462; // Increased from 420 to fit 7 keybind rows
+    const px = (sw - panelW) / 2;
+    const py = (sh - panelH) / 2;
+
+    ctx.fillStyle = '#140d1a';
+    ctx.strokeStyle = '#ff3cb4';
+    ctx.lineWidth = 3;
+    ctx.fillRect(px, py, panelW, panelH);
+    ctx.strokeRect(px, py, panelW, panelH);
+
+    // Title
+    ctx.font = 'bold 20px monospace';
+    ctx.fillStyle = '#ff3cb4';
+    ctx.textAlign = 'center';
+    ctx.fillText('SETTINGS & CONTROLS', px + panelW / 2, py + 32);
+
+    // --- MUSIC TOGGLE ROW ---
+    const musicRowY = py + 65;
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillText('BACKGROUND MUSIC', px + 26, musicRowY + 16);
+
+    const musicBtn = { x: px + panelW - 126, y: musicRowY, w: 100, h: 30, action: 'toggleMusic' };
+    settingsHitboxes.push(musicBtn);
+
+    ctx.fillStyle = settings.musicEnabled ? '#ff3cb4' : '#27272a';
+    ctx.fillRect(musicBtn.x, musicBtn.y, musicBtn.w, musicBtn.h);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(musicBtn.x, musicBtn.y, musicBtn.w, musicBtn.h);
+
+    ctx.fillStyle = settings.musicEnabled ? '#000000' : '#9ca3af';
+    ctx.textAlign = 'center';
+    ctx.fillText(settings.musicEnabled ? 'ON' : 'OFF', musicBtn.x + musicBtn.w / 2, musicBtn.y + 15);
+
+    // Divider
+    ctx.strokeStyle = 'rgba(255, 60, 180, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(px + 24, py + 112);
+    ctx.lineTo(px + panelW - 24, py + 112);
+    ctx.stroke();
+
+    // --- KEYBIND ROWS ---
+    const bindLabels = [
+        { key: 'up', label: 'MOVE UP' },
+        { key: 'down', label: 'MOVE DOWN' },
+        { key: 'left', label: 'MOVE LEFT' },
+        { key: 'right', label: 'MOVE RIGHT' },
+        { key: 'dash', label: 'DASH / DODGE' },
+        { key: 'toggleMusic', label: 'MUTE MUSIC' },
+        { key: 'magnet', label: 'MAGNET'}
+    ];
+
+
+    
+    bindLabels.forEach((item, index) => {
+        const rowY = py + 130 + index * 42;
+        const isListening = settings.listeningAction === item.key;
+
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#d1d5db';
+        ctx.fillText(item.label, px + 26, rowY + 15);
+
+        const btn = { x: px + panelW - 126, y: rowY, w: 100, h: 28, action: 'rebind', bindKey: item.key };
+        settingsHitboxes.push(btn);
+
+        ctx.fillStyle = isListening ? '#bc13fe' : '#1f1629';
+        ctx.strokeStyle = isListening ? '#ffffff' : '#ff3cb4';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+        ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        const btnText = isListening ? 'PRESS KEY...' : formatKeyName(settings.keybinds[item.key]);
+        ctx.fillText(btnText, btn.x + btn.w / 2, btn.y + 14);
+    });
+
+    ctx.restore();
+}
+
+canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    for (let box of settingsHitboxes) {
+        if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+            if (box.action === 'toggleModal') {
+                settings.isOpen = !settings.isOpen;
+                settings.listeningAction = null;
+            } else if (box.action === 'toggleMusic') {
+                toggleMusic();
+            } else if (box.action === 'rebind') {
+                settings.listeningAction = box.bindKey;
+            }
+            return;
+        }
+    }
+});
+
     // Boss variables
     const activeLasers = [];
     boss.laserTimer = 0;
@@ -212,11 +395,51 @@ let activeExplosions = []; // Holds the expanding blast rings
 let spikySpheres = [];
 let breaktime = 120;
 //// dash ////
-window.addEventListener("keydown", (e) => {
-    let keyName = e.key.toLowerCase();
-    
-    // Fixed: Changed comment to match 'e' key as requested in your code
-    if (keyName === "e" && player.dashCooldownTimer === 0) {
+window.addEventListener('keydown', (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+        e.preventDefault();
+    }
+
+    const key = e.key === ' ' ? ' ' : e.key.toUpperCase();
+
+    // 1. Capture new keybind if waiting in Settings
+    if (settings.isOpen && settings.listeningAction) {
+        e.preventDefault();
+        if (key !== 'ESCAPE') {
+            settings.keybinds[settings.listeningAction] = key;
+        }
+        settings.listeningAction = null;
+        return;
+    }
+
+    // 2. Toggle Settings / Pause (ESC)
+    if (key === settings.keybinds.pause && !e.repeat) {
+        settings.isOpen = !settings.isOpen;
+        settings.listeningAction = null;
+        if (settings.isOpen) {
+            for (let k in keys) keys[k] = false;
+        }
+        return;
+    }
+
+    // 3. Mute/Unmute Music
+    if (key === settings.keybinds.toggleMusic && !e.repeat) {
+        toggleMusic();
+    }
+
+    // 4. Freeze all gameplay controls while Settings is open
+    if (settings.isOpen) return;
+
+    // 5. Movement state
+    keys[key] = true;
+
+    // 6. Magnet
+    if (key === settings.keybinds.magnet && !e.repeat) {
+        useGiftMagnet(player);
+    }
+
+    // 7. Dash (your exact dash logic)
+    if (key === settings.keybinds.dash && !e.repeat && player.dashCooldownTimer === 0) {
         let moveX = player.vx;
         let moveY = player.vy;
 
@@ -226,23 +449,22 @@ window.addEventListener("keydown", (e) => {
             moveX /= currentMovementLength;
             moveY /= currentMovementLength;
         } else {
-            // Default to direction player is facing or right if standing still
-            moveX = player.facingDirX || 1; 
+            moveX = player.facingDirX || 1;
             moveY = player.facingDirY || 0;
         }
 
         player.isDashing = true;
-        // Give a frame-one explosive burst along the dash axis
         player.vx = moveX * player.dashSpeed;
         player.vy = moveY * player.dashSpeed;
-        
-        // Track how long the steering window stays open (e.g., 12 frames of dash duration)
-        player.dashTicksLeft = 12; 
+        player.dashTicksLeft = 12;
         player.dashCooldownTimer = player.dashCooldown;
     }
 });
 
-
+window.addEventListener('keyup', (e) => {
+    const key = e.key === ' ' ? ' ' : e.key.toUpperCase();
+    keys[key] = false;
+});
 
 //// hitbox check ///
 
@@ -1685,7 +1907,7 @@ let phase = 1;
             // Pick the next attack in combo
             boss.currentAttack = PhaseName[AttackThreshold]; // For testing, you can set this to a specific move like 'FALL' or 'CUTTER';
             AttackThreshold++;
-        /// boss.currentAttack = "FUTILE";
+        ///  boss.currentAttack = "FUTILE";
             /// boss.currentAttack = "MEMORYSHATTERTEST"; // purely for testing
         }
         return; // Exit early if resting
@@ -5083,13 +5305,6 @@ function useGiftMagnet(player) {
     }
 }
 
-// Example keybind (press Q to trigger):
-window.addEventListener('keydown', (e) => {
-    if (e.key === 'q' || e.key === 'Q') {
-        useGiftMagnet(player);
-    }
-});
-
 function drawBossTeleportShockwaves() {
     if (!boss.teleportTimer) return;
 
@@ -5317,25 +5532,52 @@ function drawMapBackground() {
 }
 
 
-    const keys = {w: false, a: false, s: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false};
-    window.addEventListener('keydown', (event) => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key; // Handle uppercase CapsLock
+    // Dynamic uppercase key state (no need to hardcode letters in advance!)
+const keys = {};
+
+window.addEventListener('keydown', (event) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) {
         event.preventDefault();
     }
-    
-    if (key in keys) {
-        keys[key] = true;
+
+    // Force EVERYTHING to uppercase (except Spacebar kept as ' ')
+    const key = event.key === ' ' ? ' ' : event.key.toUpperCase();
+
+    // 1. Rebinding mode: capture the new uppercase key
+    if (settings.isOpen && settings.listeningAction) {
+        event.preventDefault();
+        if (key !== 'ESCAPE') {
+            settings.keybinds[settings.listeningAction] = key;
+        }
+        settings.listeningAction = null;
+        return;
     }
+
+    // 2. Toggle Settings Modal
+    if (key === settings.keybinds.pause) {
+        settings.isOpen = !settings.isOpen;
+        settings.listeningAction = null;
+        return;
+    }
+
+    // 3. Music Shortcut
+    if (key === settings.keybinds.toggleMusic) {
+        toggleMusic();
+    }
+
+    // Freeze gameplay inputs while settings modal is open
+    if (settings.isOpen) return;
+
+    keys[key] = true;
 });
-    window.addEventListener('keyup', (event) => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    if (key in keys) {
-        keys[key] = false;
-    }
+
+window.addEventListener('keyup', (event) => {
+    const key = event.key === ' ' ? ' ' : event.key.toUpperCase();
+    keys[key] = false;
 });
 
 function updatePlayerPos() {
+    if (!settings.isOpen){
     // ------------------------------------------------------------------------
     // 1. PHYSICS & TIMERS ENGINE (Stays in Absolute World Space)
     // ------------------------------------------------------------------------
@@ -5353,20 +5595,21 @@ function updatePlayerPos() {
         }
     } else {
         let moveX = 0;
-        let moveY = 0;
-        if (keys.w || keys.ArrowUp) moveY -= 1;
-        if (keys.s || keys.ArrowDown) moveY += 1;
-        if (keys.a || keys.ArrowLeft) moveX -= 1;
-        if (keys.d || keys.ArrowRight) moveX += 1;
-        
-        if ((moveY !== 0) && (moveX !== 0)) {
-            const length = Math.sqrt(moveX * moveX + moveY * moveY);
-            moveX /= length;
-            moveY /= length;
-        }
-        
-        player.vx = moveX * player.speed;
-        player.vy = moveY * player.speed;
+let moveY = 0;
+
+if (keys[settings.keybinds.up]    || keys['ARROWUP'])    moveY -= 1;
+if (keys[settings.keybinds.down]  || keys['ARROWDOWN'])  moveY += 1;
+if (keys[settings.keybinds.left]  || keys['ARROWLEFT'])  moveX -= 1;
+if (keys[settings.keybinds.right] || keys['ARROWRIGHT']) moveX += 1;
+
+if ((moveY !== 0) && (moveX !== 0)) {
+    const length = Math.sqrt(moveX * moveX + moveY * moveY);
+    moveX /= length;
+    moveY /= length;
+}
+
+player.vx = moveX * player.speed;
+player.vy = moveY * player.speed;
     }
 
     // Commit positions and check world-space boundaries
@@ -5499,17 +5742,18 @@ function updatePlayerPos() {
     // --- DRAW WORLD SPACE OBJECTS NOW ---
     drawMapBackground();     
     drawBossCelestialAura(); 
+    updateCircles();
+    updateSpikySpheres();
+    updateBossSwords();
+    updateSUPERCUTTER();
+    updateFUTILE();
+}
     updateAndDrawPylons(ctx, player);    
     updateAndDrawGifts(ctx, player);
     drawArrowIndicator(ctx, player.x + player.size / 2, player.y + player.size / 2, Math.atan2(boss.y + 225 - (player.y + player.size / 2), boss.x + 225 - (player.x + player.size / 2)), 60, '#c084fc', '#a855f7');
     drawTrackingArrows(ctx, player, boss);
     handleLasers();
     drawPhase2Cutscene(ctx, boss);
-    updateCircles();
-    updateSpikySpheres();
-    updateBossSwords();
-    updateSUPERCUTTER();
-    updateFUTILE();
     drawBossTeleportShockwaves();
     checkAllPlayerHitboxes();
     getShieldRGB();
@@ -5517,6 +5761,7 @@ function updatePlayerPos() {
     drawPlayerShieldPulse(ctx, player);
     drawGiftCounter(ctx);    
     drawLRSAlert(ctx);
+    drawSettingsGUI(ctx);
     PhaseChange();
 
     // Draw the player
