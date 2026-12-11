@@ -1611,7 +1611,7 @@ function CelestialDialogue(text, duration = 3000, type = "default") {
 const gifts = [];
 const giftParticles = [];
 let collectedGifts = 0;
-let Giftcount = Math.floor(Math.random() * 201) + 750; // Random 650–700
+let Giftcount = Math.floor(Math.random() * 101) + 700; // Random 650–700
 function spawnGifts(mapWidth, mapHeight) {
     gifts.length = 0;
     collectedGifts = 0;
@@ -1685,7 +1685,7 @@ let phase = 1;
             // Pick the next attack in combo
             boss.currentAttack = PhaseName[AttackThreshold]; // For testing, you can set this to a specific move like 'FALL' or 'CUTTER';
             AttackThreshold++;
-            /// boss.currentAttack = "DEATHINBLOOM";
+        /// boss.currentAttack = "FUTILE";
             /// boss.currentAttack = "MEMORYSHATTERTEST"; // purely for testing
         }
         return; // Exit early if resting
@@ -2460,7 +2460,7 @@ function updateFUTILE() {
                     y: rift.y,
                     speed: 16.1,              
                     moveAngle: angleToTarget, 
-                    turnSpeed: 0.046,         
+                    turnSpeed: 0.022,         
                     lifetime: 90,             
                     timer: 0,
                     launchDuration: 15        
@@ -2622,24 +2622,42 @@ function updateFUTILE() {
     for (let i = singularityOrbs.length - 1; i >= 0; i--) {
         let ghost = singularityOrbs[i];
         ghost.timer++;
-
-        let dx = playerCenterX - ghost.x;
+let dx = playerCenterX - ghost.x;
         let dy = playerCenterY - ghost.y;
-        let dist = Math.sqrt(dx * dx + dy * dy);
+        let dist = Math.hypot(dx, dy);
 
-        if (ghost.timer > ghost.launchDuration || dist < 220) {
-            let targetAngle = Math.atan2(dy, dx); 
+        let vx = Math.cos(ghost.moveAngle);
+        let vy = Math.sin(ghost.moveAngle);
+
+        // cos(45°) ≈ 0.7071 -> triggers whenever player is outside the 90° forward cone
+        const ViewAngle = 0.5 // 0.70710678...
+        let dotNormalized = dist > 0 ? (vx * dx + vy * dy) / dist : 1;
+        let isOutsideCone = dotNormalized < ViewAngle;
+
+        let activeTurnSpeed = isOutsideCone ? (ghost.turnSpeed * 4.0) : ghost.turnSpeed;
+
+        if (isOutsideCone || ghost.timer > ghost.launchDuration || dist < 220) {
+            let targetAngle = Math.atan2(dy, dx);
             let angleDiff = targetAngle - ghost.moveAngle;
 
-            while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-            while (angleDiff > Math.PI)  angleDiff -= Math.PI * 2;
+            while (angleDiff <= -Math.PI) angleDiff += Math.PI * 2;
+            while (angleDiff > Math.PI)   angleDiff -= Math.PI * 2;
 
-            if (angleDiff > 0) ghost.moveAngle += Math.min(ghost.turnSpeed, angleDiff);
-            else ghost.moveAngle -= Math.min(ghost.turnSpeed, Math.abs(angleDiff));
+            if (isOutsideCone) {
+                // Commit to one turn direction until player is back inside the 90° cone
+                if (!ghost.turnDir) {
+                    ghost.turnDir = angleDiff >= 0 ? 1 : -1;
+                }
+                ghost.moveAngle += ghost.turnDir * Math.min(activeTurnSpeed, Math.abs(angleDiff));
+            } else {
+                // Back inside the 90° cone — resume normal tracking
+                ghost.turnDir = 0;
+                if (angleDiff > 0) ghost.moveAngle += Math.min(activeTurnSpeed, angleDiff);
+                else ghost.moveAngle -= Math.min(activeTurnSpeed, Math.abs(angleDiff));
+            }
         }
-
-        ghost.x += Math.cos(ghost.moveAngle) * ghost.speed;
-        ghost.y += Math.sin(ghost.moveAngle) * ghost.speed;
+        ghost.x += vx * ghost.speed;
+        ghost.y += vy * ghost.speed;
 
         if (ghost.timer % 3 === 0) {
             let maxScatter = 140; 
@@ -2663,7 +2681,6 @@ function updateFUTILE() {
             singularityOrbs.splice(i, 1);
         }
     }
-
     // Update lifecycles and calculate structural beam directions
     for (let i = boss.futileVoids.length - 1; i >= 0; i--) {
         let voidOrb = boss.futileVoids[i];
