@@ -19,7 +19,7 @@
     <div style="position: relative;">
     
     <!-- Keep your Canvas exactly how you had it (No extra styles needed) -->
-    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+    <canvas id="gameCanvas" width="1200" height="600"></canvas>
     
     <!-- FIXED: Changed initial position to left: 0px and top: 0px -->
     <img src="CelestialSprite/Celestial_Idle.gif" id="TheCelestial" style="
@@ -59,10 +59,12 @@
     let camera = {
         x: 0,         // Current top-left horizontal position in the world
         y: 0,         // Current top-left vertical position in the world
-        width: 800,   // Match this to your canvas.width
+        width: 1200,   // Match this to your canvas.width
         height: 600,  // Match this to your canvas.height
         lerpFactor: 0.1 // Control camera weight (0.1 = smooth delay, 1 = perfectly rigid)
     };
+    const phase2Bg = new Image();
+    phase2Bg.src = "Image/Celestial_Phase2Skybox_Default.png"; // Replace with your actual image path
     const subtitleElement = document.getElementById('bossSubtitle');
     const Music = new Audio('Audio/Music/IDEH.mp3')
     const Phase1BSound = new Audio('Audio/PHASES/Scream_Variation_1.ogg');
@@ -93,6 +95,16 @@
     const Cease3 = new Audio('Audio/CEASE/Cease_Beam.ogg');
     const DIB1 = new Audio('Audio/DIB/Death_in_Bloom_Charge.ogg');
     const DIB2 = new Audio('Audio/DIB/Death_in_Bloom_Firing.ogg');
+    const DAGGER1 = new Audio('Audio/DAGGER/Silence_Daggers_Spawn.ogg');
+    const DAGGER2 = new Audio('Audio/DAGGER/Silence_Daggers_Aim.ogg');
+    const DAGGER3 = new Audio('Audio/DAGGER/Silence_Daggers_Fire.ogg');
+    const DAGGER4 = new Audio('Audio/DAGGER/Silence_Slash.ogg');
+    const SUPERCUTTER1 = [new Audio('AUDIO/SUPERCUTTER/Sword_Summons.ogg'),
+    new Audio('AUDIO/SUPERCUTTER/Sword_Summons_Variant_2.ogg'),
+    new Audio('AUDIO/SUPERCUTTER/Sword_Summons_Variant_3.ogg')
+    ]
+    const SUPERCUTTER2 = new Audio('Audio/SUPERCUTTER/Swordprep.ogg');
+    const SUPERCUTTER3 = new Audio('Audio/SUPERCUTTER/Sword_Impact.ogg');
     const SILENCEDIB = new Audio('Audio/DIB/Silence_Charge.ogg');
     const SILENCEDIB2 = new Audio('Audio/DIB/Silence_Firing.ogg');
     const MemorySlash1 = new Audio('Audio/MEMORY_SLASHES/Memory_Slash_Fire.ogg');
@@ -104,16 +116,22 @@
         audio.preload = 'auto';
         DialogueSound.push(audio);
     }
+    const Pylon1 = new Audio('Audio/PYLON/Pylon_stand.ogg');
+    const Pylon2 = new Audio('Audio/PYLON/Pylon_filling.ogg');
+    const Pylon3 = new Audio('Audio/PYLON/Pylon_Complete.ogg');
     const TeleportSound = new Audio('Audio/TELEPORT/Celestial_TP.ogg');
+    const KillSound = [new Audio('Audio/DIALOGUE/Celestial_Kill_Sound.ogg'), new Audio('Audio/DIALOGUE/Kill_Variation_2.ogg')];
     const FUTILESound = new Audio ('Audio/Futile_aggro_attack.mp3');
     const ShieldbreakSound = new Audio ('Audio/Player/Shield_break.ogg');
+    const LRSStart = new Audio ('Audio/Player/LRS_StartSound.mp3');
+    const PlayerDeath = new Audio ('Audio/Player/Player_Death.ogg');
     const TheCelestial = document.getElementById('TheCelestial');
     FUTILESound.volume = 0.4;
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const player = {
-        x: 285, // Center horizontally (600/2 - 15)
-        y: 185, // Center vertically (400/2 - 15)
+        x: 785, // Center horizontally (1500/2 - 15)
+        y: 385, // Center vertically (700/2 - 15)
         size: 20,
         speed: 6,
         vx: 0, // Current horizontal velocity
@@ -166,9 +184,9 @@
         y: startY,
         angle: startAngle,          // DIB lasers start unrotated and will track the player during the charge
         targetAngle: targetAngle,
-        baseRotationSpeed: 0.01,    // How slow it turns if the player is perfectly still
-        maxRotationSpeed: 0.2,     // The absolute speed cap so it's not totally impossible
-        reactionFactor: 0.001,       // How much the player's speed boosts the boss's reaction
+        baseRotationSpeed: 0.009,    // How slow it turns if the player is perfectly still
+        maxRotationSpeed: 0.6,     // The absolute speed cap so it's not totally impossible
+        reactionFactor: 0.0008,       // How much the player's speed boosts the boss's reaction
         width: 120,                 // Starting already fat width
         maxWidth: 120,              // How thick it gets when shooting     
         peakWidth: 150, 
@@ -294,8 +312,7 @@ for (let i = 0; i < activeLasers.length; i++) {
         thickness = visualPeak;
     }
 
-    // EXTRA BUFFER: Add a 10px heavy padding to guarantee you can't skim the edge
-    let finalDeadlyThickness = thickness + 10;
+    let finalDeadlyThickness = thickness + 8;
 
     // Unpack directly into your segment collision detector
     if (checkSegmentCollision(player, laser.x, laser.y, x2, y2, finalDeadlyThickness)) {
@@ -404,11 +421,63 @@ for (let i = 0; i < singularityOrbs.length; i++) {
     for (let i = 0; i < bossSwords.length; i++) {
         let sword = bossSwords[i];
         let checkObj = { x: sword.x, y: sword.y, currentRadius: 24 };
-
+        if (sword.phase === 'aiming'){
+            return;
+        }
         if (checkCircleCollision(player, checkObj)) {
             if (DEV_MODE) console.log(`💥 [DEV HIT] Impaled by Sword [${i}] during Phase: [${sword.phase}]!`);
             playerHit(1);
             return;
+        }
+    }
+    
+    // ====================================================================
+    // CHANNEL 4: SUPER SWORDS (Matches ctx.rotate(sword.angle + Math.PI / 2))
+    // ====================================================================
+    if (typeof SuperSwords !== 'undefined') {
+        for (let i = 0; i < SuperSwords.length; i++) {
+            let sword = SuperSwords[i];
+            if (!sword) continue;
+
+            // Optional: Skip damage while still popping in ('spawning') or if scale is tiny
+            if (!sword || sword.phase === 'spawning') continue;
+
+            const s = (sword.scale !== undefined && sword.scale > 0) ? sword.scale : 1;
+
+            // Match the exact canvas rotation: ctx.rotate(sword.angle + Math.PI / 2)
+            // Under rotation θ = sword.angle + Math.PI / 2:
+            //   cos(θ) = -sin(sword.angle)
+            //   sin(θ) =  cos(sword.angle)
+            // So local (0, y) maps to:
+            //   worldX = sword.x - y * cos(sword.angle)
+            //   worldY = sword.y - y * sin(sword.angle)
+            const cos = Math.cos(sword.angle);
+            const sin = Math.sin(sword.angle);
+
+            // 1. Blade Segment: local y = -310 (tip) down to y = 150 (crossguard)
+            const bladeStartX = sword.x - (-310 * s) * cos;
+            const bladeStartY = sword.y - (-310 * s) * sin;
+            const bladeEndX   = sword.x - (150 * s) * cos;
+            const bladeEndY   = sword.y - (150 * s) * sin;
+            const bladeThickness = 48 * s;
+
+            // 2. Crossguard Segment: local (-66, 162) to (66, 162)
+            const guardCenterX = sword.x - (162 * s) * cos;
+            const guardCenterY = sword.y - (162 * s) * sin;
+            const guardStartX  = guardCenterX - (-66 * s) * sin;
+            const guardStartY  = guardCenterY + (-66 * s) * cos;
+            const guardEndX    = guardCenterX - (66 * s) * sin;
+            const guardEndY    = guardCenterY + (66 * s) * cos;
+            const guardThickness = 24 * s;
+
+            if (
+                checkSegmentCollision(player, bladeStartX, bladeStartY, bladeEndX, bladeEndY, bladeThickness) ||
+                checkSegmentCollision(player, guardStartX, guardStartY, guardEndX, guardEndY, guardThickness)
+            ) {
+                if (DEV_MODE) console.log(`💥 [DEV HIT] Cleaved by SuperSword [${i}] in phase [${sword.phase}]!`);
+                playerHit(1);
+                return;
+            }
         }
     }
 }
@@ -468,8 +537,6 @@ function playerHit(damageAmount) {
     if (player.isDead || player.isInvincible) return;
 
     player.shields -= damageAmount;
-    ShieldbreakSound.currentTime = 0;
-    ShieldbreakSound.play();
     // DEV LOG: Tells you exactly what your health dropped to the frame you get hit
     console.log(`💥 [HIT LOG] Player took ${damageAmount} damage. HP Left: ${player.shields}`);
     
@@ -477,6 +544,9 @@ function playerHit(damageAmount) {
     player.invincibilityTimer = 60; 
     if (player.shields === 0 && player.LRS === false) {
     player.LRS = true; // Burn the passive flag
+    LRSStart.currentTime = 0;
+    LRSStart.volume = 0.75;
+    LRSStart.play();
     
     player.invincibilityTimer *= 2;  // Double the safety window duration
     player.shields = 1;              // Force 1 blue shield back into existence!
@@ -486,14 +556,22 @@ function playerHit(damageAmount) {
     }
     else if (player.shields <= 0) {
         if (player.shields == -1){
-                CelestialDialogue("YOU FOUGHT IN VAIN", 3000);
+                PlayerDeath.currentTime = 0;
+                PlayerDeath.volume = 0.8;
+                PlayerDeath.play();
+                let DeathQuote = ["YOU FOUGHT IN VAIN.", "FAREWELL.","FELLED.","NEXT.","MERELY MORTAL.","FRAGILE."]
+                let DQPick = Math.floor(Math.random()*DeathQuote.length);
+                CelestialDialogue(DeathQuote[DQPick], 3000, "kill");
                 player.isDead = true;
                 console.log("💀 [STATUS LOG] Player is DEAD. Game Over.");
                 player.shields = -1;
+                return;
         }
         console.log("STATUS: One final chance.");
         // DEV LOG: Tells you the exact moment you flatlined
     }
+    ShieldbreakSound.currentTime = 0;
+    ShieldbreakSound.play();
 }
 
 function drawPlayerShields(ctx, livePlayer) {
@@ -568,6 +646,95 @@ function drawPlayerShields(ctx, livePlayer) {
 
     ctx.restore();
 }
+
+let shieldBreakEffects = [];
+let lastKnownShields = null;
+
+function getShieldRGB(shieldCount) {
+    if (shieldCount >= 3) return '0, 255, 102';   // Green (#00ff66)
+    if (shieldCount === 2) return '188, 19, 254';  // Purple (#bc13fe)
+    return '0, 210, 255';                          // Blue (#00d2ff)
+}
+
+function drawPlayerShieldPulse(ctx, livePlayer) {
+    const targetPlayer = livePlayer || (typeof player !== 'undefined' ? player : null);
+    if (!targetPlayer || player.isDead) return;
+
+    const currentShields = targetPlayer.shields !== undefined ? targetPlayer.shields : 3;
+    const centerX = targetPlayer.x + (targetPlayer.size / 2);
+    const centerY = targetPlayer.y + (targetPlayer.size / 2);
+
+    // Detect shield loss automatically and spawn the break-burst of the OLD color
+    if (lastKnownShields !== null && currentShields < lastKnownShields) {
+        shieldBreakEffects.push({
+            rgb: getShieldRGB(lastKnownShields), // Color of the shield that just broke (e.g., Green)
+            radius: targetPlayer.size * 0.75,
+            maxRadius: targetPlayer.size * 5,  // Expands further outward than normal pulse
+            alpha: 1.0
+        });
+    }
+    lastKnownShields = currentShields;
+
+    // Helper: draws a single inner-glow clipped ring
+    function renderInnerGlowRing(radius, rgb, alpha, glowWidth = 28, lineWidth = 3) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+        ctx.clip(); // Strictly inner glow only
+
+        const innerStart = Math.max(0, radius - glowWidth);
+        const grad = ctx.createRadialGradient(centerX, centerY, innerStart, centerX, centerY, radius);
+        grad.addColorStop(0, `rgba(${rgb}, 0)`);
+        grad.addColorStop(0.75, `rgba(${rgb}, ${alpha * 0.35})`);
+        grad.addColorStop(1, `rgba(${rgb}, ${alpha})`);
+
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.shadowColor = `rgba(${rgb}, ${alpha})`;
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = `rgba(${rgb}, ${alpha})`;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 1. Draw the NEW active shield's continuous inner-glow pulse underneath (e.g., Purple)
+    if (currentShields > 0) {
+        const activeRGB = getShieldRGB(currentShields);
+        const waveCount = 2;
+        const cycleDuration = 1400;
+        const minRadius = targetPlayer.size * 1;
+        const maxRadius = targetPlayer.size * 2;
+        const now = performance.now();
+
+        for (let i = 0; i < waveCount; i++) {
+            const progress = ((now + (i * (cycleDuration / waveCount))) % cycleDuration) / cycleDuration;
+            const radius = minRadius + (maxRadius - minRadius) * progress;
+            const alpha = (1 - progress) * 0.85;
+            renderInnerGlowRing(radius, activeRGB, alpha, 28, 3);
+        }
+    }
+
+    // 2. Draw any BREAKING shield expanding outward and fading out on top (e.g., Green)
+    for (let i = shieldBreakEffects.length - 1; i >= 0; i--) {
+        let fx = shieldBreakEffects[i];
+
+        // Fast ease-out expansion + smooth alpha fade
+        fx.radius += (fx.maxRadius - fx.radius) * 0.14;
+        fx.alpha -= 0.035;
+
+        if (fx.alpha <= 0) {
+            shieldBreakEffects.splice(i, 1);
+            continue;
+        }
+
+        renderInnerGlowRing(fx.radius, fx.rgb, fx.alpha, 38, 4.5);
+    }
+}
+
+
 
 function drawLRSAlert(ctx) {
     // If the animation clock isn't ticking, skip drawing entirely
@@ -670,7 +837,7 @@ function ZoomScreen(bounceScale = 0.75, holdDuration = 10, fadeDuration = 30) {
 
 function spawnSpikyChaos(amount = 12) {
     Vimp1.currentTime = 0;
-    Vimp1.volume = 0.15;
+    Vimp1.volume = 0.25;
     Vimp1.play();
     let VIMPNum = Math.floor(Math.random() * 3); 
     for (let i = 0; i < amount; i++) {
@@ -1114,9 +1281,9 @@ function PhaseChange() {
 let AttackThreshold = 0;
 let FallSoundPar = 0;
 let CeaseFired = false;
-function FALL(Offset = 0, windup = 45, CentOffsetX = 0, CentOffsetY = 0){
-    const playerCenterX = player.x + (player.size / 2) + CentOffsetX;
-    const playerCenterY = player.y + (player.size / 2) + CentOffsetY;
+function FALL(Offset = 0, windup = 45, CentOffsetX = 0, CentOffsetY = 0, AbsX = null, AbsY = null){
+    const playerCenterX = AbsX ? AbsX : player.x + (player.size / 2) + CentOffsetX;
+    const playerCenterY = AbsY ? AbsY : player.y + (player.size / 2) + CentOffsetY;
     let FallAudio, BlastAudio;
     BlastAudio = undefined;
     if (boss.currentAttack === "FALL"){
@@ -1137,7 +1304,7 @@ function FALL(Offset = 0, windup = 45, CentOffsetX = 0, CentOffsetY = 0){
     }
     else if (FallSoundPar === 5){
         FallSoundPar = -1;
-    }
+    } 
     FallSoundPar++;
     }
     // 2. Look at the player's movement direction (velocity)
@@ -1213,24 +1380,53 @@ function FUTILE() {
     });
 }
 
+let SuperSwords = [];
+function SUPERCUTTER(customwindup = 120){
 
+    let TPCNum = Math.floor(Math.random() * 3);
+    let TPCPick = SUPERCUTTER1[TPCNum];
+    TPCPick.currentTime = 0;
+    TPCPick.volume = 0.4;
+    TPCPick.play();
+    const bossCenterX = boss.x + boss.size/2 + 40;
+    const bossCenterY = boss.y + boss.size/2 + 40;
+    console.log(bossCenterX, bossCenterY);
+    for (let i = 0; i < 3; i++) {
+        let randomAngle = Math.random() * Math.PI * 2;
+        SuperSwords.push({
+            //spawn at the boss's center
+            x: bossCenterX,
+            y: bossCenterY,
+            angle: randomAngle,                
+            phase: 'spawning',          
+            timer: 0,
+            speed: 7,             
+            targetX: 0,
+            targetY: 0,               
+            scale: 1.0,      
+        });
+    }
+}
 let bossSwords = []; 
-function SwordSpin(){
-    
+function SwordSpin(swordAMT = 4){
+    DAGGER1.currentTime = 0;
+    DAGGER1.volume = 0.4;
+    DAGGER1.play();
     let playerCenterX = player.x + (player.size / 2);
     let playerCenterY = player.y + (player.size / 2);
     let globalRotationOffset = Math.random() * Math.PI * 2;
-    for (let i = 0; i < 4; i++) {
+    let angleStep = (Math.PI * 2) / swordAMT; // Evenly spaces any number of swords!
+    for (let i = 0; i < swordAMT; i++) {
         // Break 360 degrees into 4 clean starting points (0, 90, 180, 270)
         let startingAngle = (i * Math.PI) / 2; 
         let randomBaseAngle = Math.random() * Math.PI * 2;
-        let finalStartingAngle = globalRotationOffset + ((i * Math.PI) / 2);
+        let finalStartingAngle = globalRotationOffset + (i * angleStep);
         bossSwords.push({
             // Save the exact player position they are anchored to at birth
             x: playerCenterX + Math.cos(startingAngle) * 80, // 80px radius ring
             y: playerCenterY + Math.sin(startingAngle) * 80,
             angle: finalStartingAngle,       
-            orbitRadius: 120,            
+            orbitRadius: 80,            
             phase: 'spinning',          
             timer: 0,                   
             aimAngle: 0,                // Every sword gets its own unique angle variable here
@@ -1262,12 +1458,12 @@ function SwordSpin(){
 
  }  
  let GlobalMemorySlash = false;
-    function PLAYERCUTTER(customwindup = 120, placementOffsetX = 0, placementOffsetY = 0, beamAMT){
+    function PLAYERCUTTER(customwindup = 120, placementOffsetX = 0, placementOffsetY = 0, beamAMT = 6){
     const playerCenterX = player.x + (player.size / 2);
     const playerCenterY = player.y + (player.size / 2);
     // 2. Define how far apart the 6 lasers should be
     // A full circle is 2 * Math.PI radians (~6.28). Divided by 6, each laser is ~1.04 rad (60°) apart.
-    const totalLasers = 6;
+    const totalLasers = beamAMT;
     let FireAudios;
     let BlastAudio = null;
     const Offset = Math.random() * Math.PI * 2
@@ -1324,11 +1520,15 @@ function SwordSpin(){
 
  }
 
-    function CUTTER(customwindup = 100, placementOffsetX = 0, placementOffsetY = 0, beamAMT = 0, CType = 'CUTTER'){
+    function CUTTER(customwindup = 100, placementOffsetX = 0, placementOffsetY = 0, beamAMT = 0, CType = 'CUTTER', AbsX, AbsY){
     // 1. Find the exact center of your 80x80 boss GIF
     boss.wheelCount++;  
-    const bossCenterX = boss.x + 225 + placementOffsetX;
-    const bossCenterY = boss.y + 225 + placementOffsetY;
+    let bossCenterX = boss.x + 225 + placementOffsetX;
+    let bossCenterY = boss.y + 225 + placementOffsetY;
+    if (AbsX !== undefined && AbsY !== undefined) {
+        bossCenterX = AbsX;
+        bossCenterY = AbsY;
+    }
     FireAudios = null;
     let CutterAudio;
     if (CType === 'CUTTER') {
@@ -1379,13 +1579,22 @@ function SwordSpin(){
 
 let dialogueHideTimer = null;
 
-function CelestialDialogue(text, duration = 3000) {
+function CelestialDialogue(text, duration = 3000, type = "default") {
     if (DialogueSound.length > 0) {
-        const randomIndex = Math.floor(Math.random() * DialogueSound.length);
-        const sfx = DialogueSound[randomIndex].cloneNode(true);
-        sfx.currentTime = 0;
-        sfx.volume = 0.4;
-        sfx.play().catch(e => console.log("Audio play blocked:", e));
+        if (type === "default"){
+            const randomIndex = Math.floor(Math.random() * DialogueSound.length);
+            const sfx = DialogueSound[randomIndex].cloneNode(true);
+            sfx.volume = 0.4;
+            sfx.currentTime = 0;
+            sfx.play().catch(e => console.log("Audio play blocked:", e));
+        }
+        else if (type === "kill"){
+            const randomIndex = Math.floor(Math.random() * KillSound.length);
+            const sfx = KillSound[randomIndex].cloneNode(true);
+            sfx.volume = 0.8;
+            sfx.currentTime = 0;
+            sfx.play().catch(e => console.log("Audio play blocked:", e));
+        }
     }
 
     subtitleElement.innerText = text;
@@ -1476,7 +1685,7 @@ let phase = 1;
             // Pick the next attack in combo
             boss.currentAttack = PhaseName[AttackThreshold]; // For testing, you can set this to a specific move like 'FALL' or 'CUTTER';
             AttackThreshold++;
-            /// boss.currentAttack = "SILENCE2";
+            /// boss.currentAttack = "DEATHINBLOOM";
             /// boss.currentAttack = "MEMORYSHATTERTEST"; // purely for testing
         }
         return; // Exit early if resting
@@ -1763,11 +1972,6 @@ let phase = 1;
             boss.isMoving = false;
             DEATHINBLOOM(360,'360DIB'); /// SHRIEKKKKKKKKKKKKKKKKKK
         }
-        else if (boss.attackTimer === 250){
-            FALL(0, 60);
-            FALL(0.785, 60);
-            FALL(-0.785, 60);
-        }
         else if (boss.attackTimer === 450){
             ZoomScreen(0.6, 20, 40);
             TriggerBossShockwave();
@@ -1808,7 +2012,7 @@ let phase = 1;
         if (boss.attackTimer === 1){
             TeleportBoss();
             CelestialDialogue("CEASE", 3000);
-            spawnPinkChaos(1, 120, player.x, player.y)
+            spawnPinkChaos(1, 120, player.x, player.y);
         }
         else if (boss.attackTimer < 60 && boss.attackTimer % 6 === 0){
             for (let i = 0; i < 4; i++){
@@ -1862,33 +2066,218 @@ let phase = 1;
             TeleportBoss(250);
             boss.wheelCount = 0; // Reset the wheel spin count for this combo
             boss.isMoving = false; // Freeze the boss in place during the combo
-            TheCelestial.src = "CelestialSprite/Celestial_CutterStart.gif";
+            SUPERCUTTER();
         }
-        if (boss.attackTimer === 170) {
-            TheCelestial.src = "CelestialSprite/Celestial_CutterEnd.gif";
-            SaturateScreen(30, 30, 0.5);
-            spawnPinkChaos(55, 140);
-            let Pos1X = Math.floor(Math.random() * -799) + 400;
-            let Pos1Y = Math.floor(Math.random() * -799) + 400;
-            let Pos2X = Math.floor(Math.random() * -799) + 400;
-            let Pos2Y = Math.floor(Math.random() * -799) + 400;
-            let Pos3X = Math.floor(Math.random() * -799) + 400;
-            let Pos3Y = Math.floor(Math.random() * -799) + 400;
-            /// more random and split
-            CUTTER(140, Pos1X, Pos1Y, 4);
-            CUTTER(140, Pos1X, Pos1Y, 4);
-            CUTTER(140, Pos2X, Pos2Y, 4);
-            CUTTER(140, Pos2X, Pos2Y, 4);
-            CUTTER(140, Pos3X, Pos3Y, 4);
-            CUTTER(140, Pos3X, Pos3Y, 4);
-        }
-        else if (boss.attackTimer >= 310){
+        else if (boss.attackTimer >= 360){
             boss.currentAttack = 'IDLE';
-            TheCelestial.src = "CelestialSprite/Celestial_Idle.gif";
             boss.isMoving = true; // Allow the boss to move again after the combo finishes
             boss.attackTimer = 0; // start the next combo half a second later
         }
     }
+    else if (boss.currentAttack === 'literallyeverything'){ /// troll combo
+        laserFadeTimer++;
+        if (boss.attackTimer === 1) {
+            player.shields = 100;
+            laserFadeTimer = 0;
+            FALL(); 
+            CelestialDialogue("DEATH.", 3000);
+            TheCelestial.src = "CelestialSprite/Celestial_Swing.gif";
+            spawnPinkChaos(1, 120, player.x, player.y)
+            spawnSpikyChaos(1);
+            PLAYERCUTTER(400, undefined, undefined, 8);
+            CUTTER(110, 0, 0, 6);
+            spawnPinkChaos(25, 120);
+            DEATHINBLOOM(420);
+            SwordSpin(5);
+            TeleportBoss(250);
+            boss.wheelCount = 0; // Reset the wheel spin count for this combo
+            boss.isMoving = false; // Freeze the boss in place during the combo
+            SUPERCUTTER();
+        }
+        else if (boss.attackTimer < 60 && boss.attackTimer % 6 === 0){
+            for (let i = 0; i < 4; i++){
+           CEASE(undefined, 120 - boss.attackTimer);
+        }
+    }
+        else if (boss.attackTimer === 5){
+            spawnSpikyChaos(1);
+            CUTTER(110, 0, 0, 6);
+        }
+        else if (boss.attackTimer === 10){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 15){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 20){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 25){
+            spawnSpikyChaos(1);
+        }
+        // Frame 90: Spawn a second third FALL laser
+        else if (boss.attackTimer === 65) {
+            FALL();
+            TheCelestial.src = "CelestialSprite/Celestial_SwingFlipped.gif";
+        }
+        // Frame 180: Spawns a third FALL laser
+        else if (boss.attackTimer === 130) {
+            FALL();
+            TheCelestial.src = "CelestialSprite/Celestial_Swing.gif";
+        }
+        // Frame 330: A FALL laser and two more together for a fina burst.
+        else if (boss.attackTimer === 195) {
+            const FortyFiveDegrees = 0.785; // 45 degrees converted to radians
+            FALL(0, 70);
+            FALL(FortyFiveDegrees, 70);
+            FALL(-FortyFiveDegrees, 70);
+        }
+        else if (boss.attackTimer === 215) {
+            TheCelestial.src = "CelestialSprite/Celestial_FinalSwing.gif";
+        }
+        else if (boss.attackTimer === 255){
+            TheCelestial.src = "CelestialSprite/Celestial_Idle.gif";
+        }
+        else if (boss.attackTimer === 115) {
+            CUTTER(110, 0, 0, 6);
+            spawnPinkChaos(25, 110);
+        }
+        else if (boss.attackTimer === 120) {
+            CUTTER(110, 0, 0, 6);
+        }
+        else if (boss.attackTimer === 230) {
+            CUTTER(110, 0, 0, 6);
+            spawnPinkChaos(25, 110);
+        }
+        else if (boss.attackTimer === 235) {
+            CUTTER(110, 0, 0, 6);
+        }
+        else if (boss.attackTimer === 345) {
+            CUTTER(110, 0, 0, 6);
+            spawnPinkChaos(25, 110);
+        }    
+        else if (boss.attackTimer === 350) {
+            CUTTER(110, 0, 0, 6);
+            spawnPinkChaos(25, 110);
+        }     
+        else if (boss.attackTimer === 460){
+            TeleportBoss();
+            DEATHINBLOOM(360, '360DIB');
+            SUPERCUTTER();
+        }
+        else if (boss.attackTimer === 120){
+            SwordSpin(5);
+            PLAYERCUTTER(280, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 220){
+            SwordSpin(5);
+            PLAYERCUTTER(180, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 320){
+            SwordSpin(5);
+        }
+        else if (boss.attackTimer === 550){
+            TheCelestial.style.display = "none";
+            FUTILE();
+        }
+        else if (boss.attackTimer === 660){
+            spawnPinkChaos(20, 100);
+            PLAYERCUTTER(400, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 690){
+            spawnSpikyChaos(1);
+            TeleportBoss();
+            CUTTER(100, 0, 0, 4, 'BCUTTER');
+            FUTILE();
+            SwordSpin(5);
+        }
+        else if (boss.attackTimer === 695){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 700){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 705){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 710){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 715){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 720){
+            spawnSpikyChaos(1);
+        }
+        else if (boss.attackTimer === 800){
+            spawnPinkChaos(20, 100);
+            PLAYERCUTTER(260, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 830){
+            CUTTER(100, 0, 0, 5, 'BCUTTER');
+            FUTILE();
+            SwordSpin(5);
+            SUPERCUTTER();
+
+        }
+        else if (boss.attackTimer === 940){
+            spawnPinkChaos(20, 100);
+            PLAYERCUTTER(120, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 970){
+            CUTTER(100, 0, 0, 6, 'BCUTTER');
+            FUTILE();
+            SwordSpin(5);
+        }
+        else if (boss.attackTimer === 1300){
+            FALL(0, 800);
+            TeleportBoss();
+            TheCelestial.style.display = "block";
+            CelestialDialogue("how the fuck", 3000);
+        }
+        else if (boss.attackTimer === 1800){
+            TeleportBoss();
+            DEATHINBLOOM(0, '360DIB');
+            DEATHINBLOOM(0, 'DIB');
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+            SUPERCUTTER();
+        }
+        else if (boss.attackTimer >= 2500){
+            boss.currentAttack = 'IDLE';
+            boss.isMoving = true; // Allow the boss to move again after the combo finishes
+            boss.attackTimer = 0; // start the next combo half a second later
+        }
+    }
+    else if (boss.currentAttack === 'EXSUPERCUTTER') {
+        laserFadeTimer++;
+        if (boss.attackTimer === 1) {
+            laserFadeTimer = 0;
+            PLAYERCUTTER(400, undefined, undefined, 8);
+            SwordSpin(5);
+            TeleportBoss(250);
+            boss.wheelCount = 0; // Reset the wheel spin count for this combo
+            boss.isMoving = false; // Freeze the boss in place during the combo
+            SUPERCUTTER();
+        }
+        else if (boss.attackTimer === 120){
+            PLAYERCUTTER(280, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer === 220){
+            PLAYERCUTTER(180, undefined, undefined, 8);
+        }
+        else if (boss.attackTimer >= 440){
+            boss.currentAttack = 'IDLE';
+            boss.isMoving = true; // Allow the boss to move again after the combo finishes
+            boss.attackTimer = 0; // start the next combo half a second later
+        }
+    }
+
     else if (boss.currentAttack === 'P2BITTER'){
         laserFadeTimer++;
         if (boss.attackTimer === 1) {
@@ -1901,7 +2290,6 @@ let phase = 1;
             PLAYERCUTTER(400);
         }
         else if (boss.attackTimer === 100) {
-            subtitleElement.style.display = "none";
             CUTTER(100, 0, 0, 5, 'BCUTTER');
         }
         else if (boss.attackTimer === 120){
@@ -1995,11 +2383,6 @@ let phase = 1;
             CUTTER(100, 0, 0, 6);
         spawnPinkChaos(28, 100);
         }
-        else if (boss.attackTimer === 250){
-            FALL(0, 60);
-            FALL(0.785, 60);
-            FALL(-0.785, 60);
-        }
         else if (boss.attackTimer === 315){
             CUTTER(100, 0, 0, 6);
         spawnPinkChaos(28, 100);
@@ -2045,7 +2428,7 @@ function updateFUTILE() {
         rift.timer++;
         if (rift.timer === 1) {
             Futile1.currentTime = 0;
-            Futile1.volume = 0.2;
+            Futile1.volume = 0.4;
             Futile1.play();
         }
         if (!rift.shockwaves) {
@@ -2061,7 +2444,7 @@ function updateFUTILE() {
                 let FutileNum = Math.floor(Math.random() * 3);
                 let FutileAmbientPick = FutileAmbient[FutileNum];
                 FutileAmbientPick.currentTime = 0;
-                FutileAmbientPick.volume = 0.2;
+                FutileAmbientPick.volume = 0.3;
                 FutileAmbientPick.play();
 
                 rift.phase = 'spawningOrb';
@@ -2622,6 +3005,131 @@ function updateSpikySpheres() {
     }
 }
 
+function updateSUPERCUTTER(){
+        for (let i = SuperSwords.length - 1; i >= 0; i--) {
+            const spawningDuration = 120;
+            const preppingDuration = 50;
+        let sword = SuperSwords[i];
+        sword.timer++;
+
+        // ==========================================================
+        //  ENGINE LAYER: STATE LOGIC & VECTOR CALCULATIONS
+        // ==========================================================
+        if (sword.phase === 'spawning') {
+            const progress = Math.min(1, sword.timer / spawningDuration);
+            sword.scale = 1 - Math.pow(1 - progress, 3); // Cubic ease-out (fast pop, smooth finish)
+            sword.targetX = Math.cos(sword.angle);
+            sword.targetY = Math.sin(sword.angle);
+            sword.x += sword.targetX * sword.speed * Math.max(0, (preppingDuration - sword.timer * 0.5) / preppingDuration);
+            sword.y += sword.targetY * sword.speed * Math.max(0, (preppingDuration - sword.timer * 0.5) / preppingDuration);
+            if (sword.timer >= spawningDuration) { 
+                sword.phase = 'prepping';
+                sword.timer = 0;
+            }
+        }
+        else if (sword.phase === 'prepping') {
+            sword.targetX = Math.cos(sword.angle);
+            sword.targetY = Math.sin(sword.angle);
+            if (sword.timer == 1){
+                    SUPERCUTTER2.currentTime = 0;
+                    SUPERCUTTER2.volume = 0.4;
+                    SUPERCUTTER2.play().catch(() => {});
+                }
+            // CRITICAL FIX: Forces the tracking laser and sword model 
+                // to start pointing STRICTLY down
+                const targetAngle = Math.PI / 2;
+
+// Shortest angular difference (-PI to +PI) so it never spins the long way around
+const angleDiff = Math.atan2(Math.sin(targetAngle - sword.angle), Math.cos(targetAngle - sword.angle));
+
+const easeFactor = 0.15; // 0.08 = floaty/slow, 0.25 = snappy
+if (Math.abs(angleDiff) > 0.005) {
+    sword.angle += angleDiff * easeFactor;
+} else {
+    sword.angle = targetAngle; // Snap cleanly at the end
+}
+            sword.y -= sword.targetY * sword.speed * 3 * Math.max(0, (preppingDuration - sword.timer) / preppingDuration);
+
+            if (sword.timer >= preppingDuration) { 
+                sword.phase = 'thrusting';
+                sword.timer = 0;
+                
+                // Lock trajectory based on the final swept angle position
+                sword.targetX = Math.cos(sword.angle);
+                sword.targetY = Math.sin(sword.angle);
+            }
+        }
+        else if (sword.phase === 'thrusting') {
+            sword.x += sword.targetX * 6 * sword.speed;
+            sword.y += sword.targetY * 6 * sword.speed;
+
+            if (sword.timer >= 10){
+                sword.phase = 'impact';
+                sword.timer = 0;
+            }
+        }
+        else if (sword.phase === 'impact'){
+            if(sword.timer == 1){
+                SUPERCUTTER3.currentTime = 0;
+                SUPERCUTTER3.volume = 0.4;
+                SUPERCUTTER3.play().catch(() => {});
+                SuperSwords.splice(i, 1);
+                CUTTER(180, 0, 0, 4, "CUTTER", sword.x, sword.y + 120);
+                CUTTER(180, 0, 0, 4, "CUTTER", sword.x, sword.y + 120);
+                spawnPinkChaos(20, 180);
+                continue;
+            }
+        }
+
+    // ==========================================================
+        //  GRAPHICS LAYER: MATCH ZOOM + CAMERA MATRIX
+        // ==========================================================
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        let zoom = (typeof screenZoomEffect !== 'undefined' && screenZoomEffect.currentScale) || 1.0;
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-canvas.width / 2, -canvas.height / 2);
+        ctx.translate(-camera.x, -camera.y);
+        ctx.translate(sword.x, sword.y);
+        
+        const s = sword.scale !== undefined ? sword.scale : 1;
+        ctx.scale(s, s);
+
+        ctx.rotate(sword.angle + Math.PI / 2);
+
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "rgba(255, 0, 20, 0.5)";
+        ctx.fillStyle = "#000000";
+        ctx.strokeStyle = "#9F2B68";
+        ctx.lineWidth = 2.5;
+
+        ctx.beginPath();
+ctx.beginPath();
+ctx.moveTo(0, -330);    // Blade Tip (top)
+ctx.lineTo(36, -180);   // Blade Shoulder Right
+ctx.lineTo(18, 150);    // Blade Base Right (meets crossguard)
+ctx.lineTo(66, 150);    // Crossguard Top-Right
+ctx.lineTo(66, 174);    // Crossguard Bottom-Right
+ctx.lineTo(15, 174);    // Grip Top-Right
+ctx.lineTo(15, 252);    // Grip Bottom-Right
+ctx.lineTo(24, 270);    // Pommel Right
+ctx.lineTo(-24, 270);   // Pommel Left
+ctx.lineTo(-15, 252);   // Grip Bottom-Left
+ctx.lineTo(-15, 174);   // Grip Top-Left
+ctx.lineTo(-66, 174);   // Crossguard Bottom-Left
+ctx.lineTo(-66, 150);   // Crossguard Top-Left
+ctx.lineTo(-18, 150);   // Blade Base Left (meets crossguard)
+ctx.lineTo(-36, -180);  // Blade Shoulder Left
+ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+}
+}
+
 function updateBossSwords() {
     let playerCenterX = player.x + (player.size / 2);
     let playerCenterY = player.y + (player.size / 2);
@@ -2650,6 +3158,11 @@ function updateBossSwords() {
             }
         }
         else if (sword.phase === 'aiming') {
+            if (sword.timer == 1){
+                    DAGGER2.currentTime = 0;
+                    DAGGER2.volume = 0.4;
+                    DAGGER2.play().catch(() => {});
+                }
             // 1. Calculate the absolute angle directly to the player
             let dx = playerCenterX - sword.x;
             let dy = playerCenterY - sword.y;
@@ -2673,13 +3186,35 @@ function updateBossSwords() {
             }
         }
         else if (sword.phase === 'flying') {
+            if(sword.timer == 1){
+                DAGGER3.currentTime = 0;
+            DAGGER3.volume = 0.3;
+            DAGGER3.play();
+            }
             sword.x += sword.targetX * sword.speed;
             sword.y += sword.targetY * sword.speed;
 
-            if (sword.x < -50 || sword.x > WORLD_WIDTH + 50 || 
-                sword.y < -50 || sword.y > WORLD_HEIGHT + 50) {
+            if (sword.timer >= 120){
+                sword.phase = 'slashing';
+                sword.timer = 0;
+            }
+        }
+        else if (sword.phase === 'slashing'){
+            if(sword.timer == 1){
+                let movementangle;
+                const BlastAudio = DAGGER4.cloneNode(true);
+                const targetX = player.x + player.size / 2 + (player.vx * 35);
+                const targetY = player.y + player.size / 2 + (player.vy * 35);
+                const px = targetX - sword.x;
+                const py = targetY - sword.y;
+                movementangle = Math.atan2(py, px) + 0.05;
+
+                const startAngle = movementangle - 0.6;
+                spawnLaser(sword.x, sword.y, startAngle, movementangle, 45, undefined, undefined, undefined, undefined, BlastAudio);
+            }
+            if (sword.timer >= 60){
                 bossSwords.splice(i, 1);
-                continue; 
+                continue;
             }
         }
 
@@ -2826,7 +3361,7 @@ function updateCircles() {
         if (exp.stateTimer <= exp.maxPopFrames) {
             if (exp.stateTimer == exp.maxPopFrames){
                 CrumbleFired = false;
-                SaturateScreen(30, 30, 1)
+                SaturateScreen(30, 30, 0.5)
             }
             // PHASE 1: Fast ease-out pop to max size
             let t = exp.stateTimer / exp.maxPopFrames;
@@ -3053,7 +3588,7 @@ if (laser.hasFiredAudio === false && laser.blastAudio && laser.type !== 'PCUTTER
                 TriggerBossShockwave (laser.x, laser.y, false, 50)
             }
             else {
-                SaturateScreen(30, 30, 1);
+                SaturateScreen(30, 30, 0.5);
             }
             if (laser.type === 'BCUTTER'){
                 TriggerBossShockwave(laser.x, laser.y, true, 20); 
@@ -3385,6 +3920,32 @@ function drawTrackingArrows(ctx, player, boss) {
         const giftAngle = Math.atan2(nearestGift.y - py, nearestGift.x - px);
         drawArrowIndicator(ctx, px, py, giftAngle, 52, '#ffffff', 'rgba(255, 255, 255, 0.6)');
     }
+
+    // 3. PINK ARROW -> Nearest Uncompleted Pylon
+    if (typeof pylons !== 'undefined' && pylons.length > 0) {
+        let nearestPylon = null;
+        let minPylonDistSq = Infinity;
+
+        for (let i = 0; i < pylons.length; i++) {
+            const p = pylons[i];
+            if (p.completed) continue;
+
+            const dx = p.x - px;
+            const dy = p.y - py;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < minPylonDistSq) {
+                minPylonDistSq = distSq;
+                nearestPylon = p;
+            }
+        }
+
+        // Hide the arrow once you're already inside the pylon's capture radius
+        if (nearestPylon && minPylonDistSq > nearestPylon.captureRadius * nearestPylon.captureRadius) {
+            const pylonAngle = Math.atan2(nearestPylon.y - py, nearestPylon.x - px);
+            drawArrowIndicator(ctx, px, py, pylonAngle, 56, '#ff66c4', '#ff2a9d');
+        }
+    }
 }
 
 /// PHASE 2 CUTSCENE
@@ -3393,42 +3954,524 @@ const screamWaves = [];
 const sideBeams = [];
 let whiteFlashAlpha = 0;
 let showYouWonText = false;
-let pylons = [];
 let destroyedPylons = 0;
+let pylons = [];
 
-function spawnPylons() {
+
+
+function spawnPylons(count, centerX, centerY, minRadius = 1100, maxRadius = 2500, arenaBounds = null) {
     pylons = [];
-    destroyedPylons = 0;
+    const minSpacingBetweenPylons = 1250;
+
+    // 1. Define map boundaries (defaults to 0..6000 when centerX/Y is 3000)
+    const bounds = arenaBounds || {
+        minX: 0,
+        maxX: centerX * 2,
+        minY: 0,
+        maxY: centerY * 2
+    };
+
+    // 2. Large buffer from the outer wall (250 captureRadius + 250 extra breathing room = 500px)
+    const edgePadding = 500;
+    const minAllowedX = bounds.minX + edgePadding;
+    const maxAllowedX = bounds.maxX - edgePadding;
+    const minAllowedY = bounds.minY + edgePadding;
+    const maxAllowedY = bounds.maxY - edgePadding;
+
+    for (let i = 0; i < count; i++) {
+        let bestSpot = null;
+        let bestNearestDist = -1;
+
+        for (let attempts = 0; attempts < 150; attempts++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = minRadius + Math.random() * (maxRadius - minRadius);
+
+            // 3. Clamp inside the padded interior [500 .. 5500] so nothing spawns outside or on the edge
+            const clampedX = Math.max(minAllowedX, Math.min(maxAllowedX, centerX + Math.cos(angle) * dist));
+            const clampedY = Math.max(minAllowedY, Math.min(maxAllowedY, centerY + Math.sin(angle) * dist));
+
+            // 4. Re-check distance from center after clamping so clamping didn't push it too close
+            if (Math.hypot(clampedX - centerX, clampedY - centerY) < minRadius) {
+                continue;
+            }
+
+            // 5. Check spacing AFTER clamping so two clamped pylons never pile up on the border
+            let nearestDist = Infinity;
+            for (let existing of pylons) {
+                const d = Math.hypot(clampedX - existing.x, clampedY - existing.y);
+                if (d < nearestDist) nearestDist = d;
+            }
+
+            if (nearestDist > bestNearestDist) {
+                bestNearestDist = nearestDist;
+                bestSpot = { x: clampedX, y: clampedY };
+            }
+
+            if (nearestDist >= minSpacingBetweenPylons) {
+                break;
+            }
+        }
+
+        if (bestSpot) {
+            pylons.push({
+                x: bestSpot.x,
+                y: bestSpot.y,
+                baseAngle: Math.random() * Math.PI * 2, // Randomizes each pylon's orientation!
+                radius: 155,
+                captureRadius: 250,
+                progress: 0,
+                completed: false,
+                particles: [],
+                suckParticles: []
+            });
+        }
+    }
 }
 
-///  debug to phase 2
-// --- DEBUG BUTTON: Collect All Gifts (top-left corner) ---
-canvas.addEventListener('click', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
+function updateAndDrawPylons(ctx, livePlayer) {
+    const targetPlayer = livePlayer || (typeof player !== 'undefined' ? player : null);
+    if (!targetPlayer) return;
 
-    // Matches debugBtn { x: 20, y: 20, w: 190, h: 36 }
-    if (clickX >= 20 && clickX <= 210 && clickY >= 20 && clickY <= 56) {
-        gifts.length = 0; // Clears remaining gifts on the map
-        collectedGifts = Giftcount; // Sets counter to 100%
+    const playerCenterX = targetPlayer.x + ((targetPlayer.size || 40) / 2);
+    const playerCenterY = targetPlayer.y + ((targetPlayer.size || 40) / 2);
+    const fillRate = 1 / 600; // ~10 seconds at 60 FPS
+    let isAnyPylonFilling = false;
 
-        // Fast-forward to Phase 3 so PhaseChange() immediately triggers Phase 4 on IDLE
-        if (phase < 3) {
-            phase = 3;
+    for (let p of pylons) {
+        if (!p.suckParticles) p.suckParticles = [];
+        if (!p.particles) p.particles = [];
+        if (p.shockwaveProgress === undefined) p.shockwaveProgress = 0;
+        if (p.ringDashOffset === undefined) p.ringDashOffset = 0;
+        if (p.gemAngle === undefined) p.gemAngle = p.x;
+        if (p.gemBobPhase === undefined) p.gemBobPhase = p.x * 0.01;
+
+        // Initialize void-sphere spawn state
+        if (p.spawnPhase === undefined) {
+            p.spawnPhase = 'growing'; // 'growing' -> 'holding' -> 'shrinking' -> 'done'
+            p.spawnTimer = 0;
+            p.spawnMaxRadius = p.radius * 1.6;
+            p.spawnSphereRadius = 4;
+            p.spawnScale = 0;
         }
-        PhaseChange();
-    }
-});
 
+
+
+        // --- 1. VOID-SPHERE SPAWN ANIMATION ---
+        const growDuration = 35;
+        const holdDuration = 25;
+        const shrinkDuration = 30;
+
+
+        if (p.spawnPhase !== 'done') {
+
+            p.spawnTimer++;
+
+            if (p.spawnPhase === 'growing') {
+                const t = Math.min(1, p.spawnTimer / growDuration);
+                if (t === 1){
+                    Pylon1.volume = 0.8;
+                    Pylon1.currentTime = 0;
+                    Pylon1.play();
+                }
+                p.spawnSphereRadius = 2 + (p.spawnMaxRadius - 2) * t;
+                p.spawnScale = 0;
+
+                if (p.spawnTimer >= growDuration) {
+                    p.spawnPhase = 'holding';
+                    p.spawnTimer = 0;
+                }
+            } else if (p.spawnPhase === 'holding') {
+                p.spawnSphereRadius = p.spawnMaxRadius;
+                p.spawnScale = 1; // Pylon pops in behind the void sphere
+
+                if (p.spawnTimer >= holdDuration) {
+                    p.spawnPhase = 'shrinking';
+                    p.spawnTimer = 0;
+                }
+            } else if (p.spawnPhase === 'shrinking') {
+                const t = Math.min(1, p.spawnTimer / shrinkDuration);
+                const easeIn = t * t;
+                p.spawnSphereRadius = Math.max(0, p.spawnMaxRadius * (1 - easeIn));
+                p.spawnScale = 1;
+
+                if (p.spawnTimer >= shrinkDuration) {
+                    p.spawnPhase = 'done';
+                    p.spawnSphereRadius = 0;
+                }
+            }
+        }
+
+        // --- 2. PYTHAGOREAN PROXIMITY CHECK ---
+        const dx = playerCenterX - p.x;
+        const dy = playerCenterY - p.y;
+        const centerDist = Math.hypot(dx, dy);
+        const edgeDist = Math.max(0, centerDist - p.radius);
+        const isNear = (p.spawnPhase === 'done') && (edgeDist <= (p.captureRadius - p.radius));
+
+        // --- 3. CHARGING & 6-SECOND COMPLETION BURST ---
+        let isFilling = false;
+        if (!p.completed) {
+            if (isNear) {
+                isFilling = true;
+                p.progress = Math.min(1, p.progress + fillRate);
+
+                if (Math.random() < 0.55) {
+                    spawnSuckParticle(p);
+                }
+
+                if (p.progress >= 1) {
+                    if (p.progress >= 1 && !p.completed) {
+        
+                    Pylon3.currentTime = 0;
+                    Pylon3.volume = 0.4;
+                    Pylon3.play().catch(() => {});
+                    }
+                    p.completed = true;
+                    isFilling = false;
+                    p.suckParticles = [];
+                    p.shockwaveProgress = 0.001;
+                    p.particleEmitTimer = 360; // 6.0 seconds at 60 FPS
+                    for (let k = 0; k < 24; k++) {
+                        spawnBurstMinusParticle(p, true);
+                    }
+                }
+                else {
+                    isAnyPylonFilling = true;
+                }
+            }
+        } else {
+            
+            if (p.shockwaveProgress > 0 && p.shockwaveProgress < 1) {
+                p.shockwaveProgress = Math.min(1, p.shockwaveProgress + 0.025);
+            }
+            if (p.particleEmitTimer > 0) {
+                p.particleEmitTimer--;
+                if (Math.random() < 0.45) {
+                    spawnBurstMinusParticle(p, false);
+                }
+            }
+        }
+        // --- PLAY ONLY WHILE FILLING ---
+
+        // --- 4. GEM-ONLY SHAKE OFFSET ---
+        let shakeX = 0;
+        let shakeY = 0;
+        if (isFilling) {
+            const intensity = 2.5 + (p.progress * 9.0);
+            shakeX = (Math.random() - 0.5) * 2 * intensity;
+            shakeY = (Math.random() - 0.5) * 2 * intensity;
+        } else if (p.completed && p.particleEmitTimer > 0) {
+            const burstRatio = p.particleEmitTimer / 360;
+            const intensity = 11.5 * burstRatio;
+            shakeX = (Math.random() - 0.5) * 2 * intensity;
+            shakeY = (Math.random() - 0.5) * 2 * intensity;
+        }
+
+        // --- 5. BIRD'S-EYE RENDERING ---
+        const s = p.spawnScale !== undefined ? p.spawnScale : 1;
+
+        if (s > 0) {
+            ctx.save();
+            ctx.shadowBlur = 0;
+
+            // A. Smoothly Rotating Outer Proximity Zone Ring
+            p.ringDashOffset -= isFilling ? 1.8 : 0.75;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.captureRadius * s, 0, Math.PI * 2);
+            ctx.strokeStyle = p.completed ? '#ff3cb4' : (isFilling ? '#bc13fe' : '#5a5a6e');
+            ctx.lineWidth = 3;
+            ctx.setLineDash([14, 11]);
+            ctx.lineDashOffset = p.ringDashOffset;
+            ctx.stroke();
+            ctx.restore();
+
+            // B1. Circular Progress Bar + Subtle Shadow (Flat/butt ends)
+            if (p.progress > 0 && !p.completed) {
+                const barRadius = (p.radius + 16) * s;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, barRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+                ctx.lineWidth = 11;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, barRadius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * p.progress));
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 3;
+                ctx.strokeStyle = '#bc13fe';
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'butt';
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // B2. Completion Shockwave Ring
+            if (p.completed && p.particleEmitTimer > 0) {
+                const elapsedFrames = 360 - p.particleEmitTimer;
+                const waveDuration = 90;
+
+                if (elapsedFrames < waveDuration) {
+                    const t = elapsedFrames / waveDuration;
+                    const easeOut = 1 - Math.pow(1 - t, 3);
+                    const waveRadius = (p.radius + 16) + (easeOut * 260);
+                    const waveAlpha = 1 - t;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, waveRadius, 0, Math.PI * 2);
+                    ctx.shadowColor = `rgba(255, 42, 157, ${waveAlpha})`;
+                    ctx.shadowBlur = 24;
+                    ctx.strokeStyle = `rgba(255, 140, 215, ${waveAlpha})`;
+                    ctx.lineWidth = 12 * (1 - t * 0.65);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // Stationary Pylon Base with spawn scale & randomized orientation
+            ctx.translate(p.x, p.y);
+            ctx.scale(s, s);
+
+            ctx.save();
+            ctx.rotate(p.baseAngle || 0);
+
+            // C. Solid Octagonal Dark Marbled Basin
+            ctx.beginPath();
+            const sides = 8;
+            for (let side = 0; side < sides; side++) {
+                const a = (side / sides) * Math.PI * 2;
+                const vx = Math.cos(a) * p.radius;
+                const vy = Math.sin(a) * p.radius;
+                if (side === 0) ctx.moveTo(vx, vy);
+                else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = '#141418';
+            ctx.fill();
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#3a3a44';
+            ctx.stroke();
+
+            // D. Solid Opaque Inner Pool
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius * 0.78, 0, Math.PI * 2);
+            ctx.fillStyle = p.completed ? '#d6248b' : (isFilling ? '#7b1fa2' : '#4a1259');
+            ctx.fill();
+
+            // Solid Red Rim Accents
+            const redAngles = [0.4, 2.3, 4.1, 5.5];
+            ctx.fillStyle = '#c81d25';
+            for (let ra of redAngles) {
+                ctx.beginPath();
+                ctx.arc(Math.cos(ra) * (p.radius * 0.85), Math.sin(ra) * (p.radius * 0.85), 11, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // E. Solid Support Struts & Inner Spiral Ring
+            ctx.strokeStyle = '#1d1d24';
+            ctx.lineWidth = 7;
+            for (let r = 0; r < 4; r++) {
+                const strutAngle = (r * Math.PI / 2) + 0.35;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(strutAngle) * (p.radius * 0.88), Math.sin(strutAngle) * (p.radius * 0.88));
+                ctx.lineTo(Math.cos(strutAngle) * (p.radius * 0.25), Math.sin(strutAngle) * (p.radius * 0.25));
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius * 0.48, 0, Math.PI * 2);
+            ctx.strokeStyle = '#2b2b35';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            ctx.restore(); // End rotated basin
+
+            // F. CENTRAL GEM — PERSISTENT SPIN + BOBBING + SHAKE, ENLARGED CRYSTAL
+            ctx.save();
+            p.gemBobPhase += p.completed ? 0.075 : 0.05;
+            p.gemAngle += p.completed ? 0.045 : 0.025;
+
+            const bobY = Math.sin(p.gemBobPhase) * 12;
+            ctx.translate(shakeX, bobY + shakeY);
+            ctx.rotate(p.gemAngle);
+
+            const gemScale = 0.9;
+            ctx.scale(gemScale, gemScale);
+
+            ctx.beginPath();
+            ctx.moveTo(0, -50);
+            ctx.lineTo(35, 10);
+            ctx.lineTo(0, 55);
+            ctx.lineTo(-32, 5);
+            ctx.closePath();
+
+            if (p.completed) {
+                ctx.shadowColor = '#ff2a9d';
+                ctx.shadowBlur = 36;
+                ctx.strokeStyle = '#ff66c4';
+            } else if (isFilling) {
+                ctx.shadowColor = '#9d00ff';
+                ctx.shadowBlur = 18 + (p.progress * 32);
+                ctx.strokeStyle = '#c84bff';
+            } else {
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = '#555566';
+            }
+            ctx.lineWidth = 7.5 / gemScale;
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#070709';
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore(); // End pylon local coordinates
+        }
+
+        // G. VOID-SPHERE SPAWN PORTAL OVERLAY
+        if (p.spawnPhase !== 'done' && p.spawnSphereRadius > 0.5) {
+            const glowRadius = p.spawnSphereRadius + 45;
+            const glowGrad = ctx.createRadialGradient(
+                p.x, p.y, p.spawnSphereRadius * 0.8,
+                p.x, p.y, glowRadius
+            );
+            glowGrad.addColorStop(0, 'rgba(188, 19, 254, 0.9)');
+            glowGrad.addColorStop(0.4, 'rgba(188, 19, 254, 0.3)');
+            glowGrad.addColorStop(1, 'rgba(188, 19, 254, 0.0)');
+
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.spawnSphereRadius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // --- 6. INWARD SUCKING '-' PARTICLES ---
+        for (let i = p.suckParticles.length - 1; i >= 0; i--) {
+            let sp = p.suckParticles[i];
+            const toCenterX = p.x - sp.x;
+            const toCenterY = p.y - sp.y;
+            const dist = Math.hypot(toCenterX, toCenterY);
+
+            if (dist <= 24) {
+                p.suckParticles.splice(i, 1);
+                continue;
+            }
+
+            sp.speed += 0.16;
+            sp.x += (toCenterX / dist) * sp.speed;
+            sp.y += (toCenterY / dist) * sp.speed;
+
+            const alpha = Math.min(1, dist / 40);
+            ctx.save();
+            ctx.translate(sp.x, sp.y);
+            ctx.rotate(Math.atan2(toCenterY, toCenterX));
+            ctx.strokeStyle = `rgba(130, 15, 220, ${alpha})`;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(-sp.length / 2, 0);
+            ctx.lineTo(sp.length / 2, 0);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // --- 7. OUTWARD BURST '-' PARTICLES ---
+        for (let i = p.particles.length - 1; i >= 0; i--) {
+            let pt = p.particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.alpha -= pt.decay;
+
+            if (pt.alpha <= 0) {
+                p.particles.splice(i, 1);
+                continue;
+            }
+
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(pt.angle);
+            ctx.strokeStyle = `rgba(255, 95, 190, ${pt.alpha})`;
+            ctx.lineWidth = 7.5;
+            ctx.beginPath();
+            ctx.moveTo(-pt.length / 2, 0);
+            ctx.lineTo(pt.length / 2, 0);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+    Pylon2.loop = true;
+    Pylon2.volume = 0.3;
+    if (isAnyPylonFilling) {
+        if (Pylon2.paused) {
+            Pylon2.play().catch(() => {});
+        }
+    } else {
+        if (!Pylon2.paused) {
+            Pylon2.pause();
+            Pylon2.currentTime = 0; // Reset so it starts fresh next time
+        }
+    }
+}
+
+function spawnSuckParticle(pylon) {
+    const angle = Math.random() * Math.PI * 2;
+    const startDist = pylon.radius * (0.95 + Math.random() * 0.35);
+    pylon.suckParticles.push({
+        x: pylon.x + Math.cos(angle) * startDist,
+        y: pylon.y + Math.sin(angle) * startDist,
+        speed: 1.8 + Math.random() * 1.4,
+        length: 15 + Math.random() * 6
+    });
+}
+
+function spawnBurstMinusParticle(pylon, isInitialPop) {
+    const angle = Math.random() * Math.PI * 2;
+    const spawnDist = Math.random() * (pylon.radius * 0.3);
+    const speed = isInitialPop ? (5.2 + Math.random() * 4.5) : (3.8 + Math.random() * 3.4);
+
+    pylon.particles.push({
+        x: pylon.x + Math.cos(angle) * spawnDist,
+        y: pylon.y + Math.sin(angle) * spawnDist,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        angle: angle,
+        length: 21 + Math.random() * 10,
+        alpha: 1.0,
+        decay: 0.014
+    });
+}
+
+
+function collectAllGifts() {
+    for (let g of gifts) {
+        g.collected = true;
+    }
+    collectedGifts = gifts.length;
+
+    if (typeof DEV_MODE !== 'undefined' && DEV_MODE) {
+        console.log(`🎁 [DEV] Collected all ${collectedGifts}/${Giftcount} gifts!`);
+    }
+}
+
+// Call drawDebugButton(ctx) at the end of your main draw loop
 function drawDebugButton(ctx) {
+    /// if (typeof DEV_MODE !== 'undefined' && !DEV_MODE) return;
+
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    const dpr = ctx.canvas.width / ctx.canvas.clientWidth || 1;
+    const dpr = ctx.canvas.clientWidth > 0 ? (ctx.canvas.width / ctx.canvas.clientWidth) : 1;
     ctx.scale(dpr, dpr);
 
-    // Top-left corner button
     ctx.fillStyle = 'rgba(20, 20, 30, 0.85)';
     ctx.strokeStyle = '#ffd700';
     ctx.lineWidth = 2;
@@ -3442,6 +4485,48 @@ function drawDebugButton(ctx) {
     ctx.fillText('[DEBUG] COLLECT ALL', 20 + 190 / 2, 20 + 36 / 2);
 
     ctx.restore();
+}
+
+// Put this once where your canvas is defined (or inside your existing click listener)
+canvas.addEventListener('click', (e) => {
+    /// if (typeof DEV_MODE !== 'undefined' && !DEV_MODE) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (x >= 20 && x <= 210 && y >= 20 && y <= 56) {
+        for (let g of gifts) g.collected = true;
+        collectedGifts = gifts.length;
+    }
+});
+
+function collectAllGifts() {
+    for (let g of gifts) {
+        g.collected = true;
+    }
+    collectedGifts = gifts.length;
+
+    if (typeof DEV_MODE !== 'undefined' && DEV_MODE) {
+        console.log(`🎁 [DEV] Collected all ${collectedGifts}/${Giftcount} gifts!`);
+    }
+}
+
+function attachDebugButtonListener(canvas) {
+    if (!canvas || canvas._debugBtnAttached) return;
+    canvas._debugBtnAttached = true;
+
+    canvas.addEventListener('click', (e) => {
+        if (typeof DEV_MODE !== 'undefined' && !DEV_MODE) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+
+        if (clickX >= 20 && clickX <= 210 && clickY >= 20 && clickY <= 56) {
+            collectAllGifts();
+        }
+    });
 }
 
 let goldGiftsSpawned = false;
@@ -3464,6 +4549,7 @@ function Phase2Cutscene(boss) {
     showYouWonText = true;
 }
 
+let isPhase2BgActive = false;
 function updatePhase2Cutscene() {
     if (phase !== 4 || boss.transitionTimer <= 0) return false;
     const t = CUTSCENE_TOTAL - boss.transitionTimer; // Counts up 1 -> 210
@@ -3489,6 +4575,7 @@ function updatePhase2Cutscene() {
         showYouWonText = false;
         whiteFlashAlpha = 1.0;
         boss.isGlowing = true;
+        isPhase2BgActive = true; // <-- Add this line right here
 
         sideBeams.length = 0;
         for (let i = 0; i < 15; i++) {
@@ -3526,11 +4613,11 @@ function updatePhase2Cutscene() {
     }
 
     // Frame 210: Cutscene ends -> spawn Pylons and enter Phase 2 combat
-    if (boss.transitionTimer === 0) {
+    if (boss.transitionTimer <= 1) {
         boss.isGlowing = false;
         sideBeams.length = 0;
         screamWaves.length = 0;
-        spawnPylons();
+        spawnPylons(9, WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 300, 4500,);
     }
 
     return true;
@@ -3700,6 +4787,8 @@ function drawPhase2Cutscene(ctx, boss) {
     }
 }
 ///
+let pylonHudProgress = 0; // Smooth 0 -> 1 transition when pylons appear
+
 function drawGiftCounter(ctx) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3722,6 +4811,16 @@ function drawGiftCounter(ctx) {
     const x = screenW / 2;
     const y = screenH - 65;
 
+    // Smoothly animate HUD transition when pylons exist
+    const hasPylons = typeof pylons !== 'undefined' && Array.isArray(pylons) && pylons.length > 0;
+    if (hasPylons) {
+        pylonHudProgress = Math.min(1, pylonHudProgress + 0.04);
+    } else {
+        pylonHudProgress = Math.max(0, pylonHudProgress - 0.04);
+    }
+
+    const ease = 1 - Math.pow(1 - pylonHudProgress, 3);
+
     if (showYouWonText) {
         ctx.font = 'bold 28px monospace';
         ctx.textAlign = 'center';
@@ -3733,20 +4832,58 @@ function drawGiftCounter(ctx) {
         ctx.fillText('You won!', x, y - 34);
     }
 
-    // 1. Gift Counter (stays gold when GoldPhase OR during the Phase 2 cutscene)
+    // 1. PYLON COUNTER (scales in ABOVE the gift counter, just the numbers, black outline, no glow)
+    if (ease > 0.01) {
+        const completedPylons = pylons.filter(p => p.completed).length;
+        const pylonText = `${completedPylons} / ${pylons.length}`;
+
+        ctx.save();
+        const pylonScale = 0.6 + (0.4 * ease); // Pops in from 0.6 -> 1.0
+        const pylonY = y - 20;                 // Sits cleanly above the shrunken gift counter
+        ctx.translate(x, pylonY);
+        ctx.scale(pylonScale, pylonScale);
+        ctx.globalAlpha = ease;
+
+        ctx.font = 'bold 30px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        // Solid black outline, no glow
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#000000';
+        ctx.strokeText(pylonText, 0, 0);
+
+        // Magenta fill matching your pylon color scheme
+        ctx.fillStyle = completedPylons === pylons.length ? '#ff85d0' : '#ff3cb4';
+        ctx.fillText(pylonText, 0, 0);
+        ctx.restore();
+    }
+
+    // 2. GIFT COUNTER (stays at the bottom slot y, shrinks to 68% when pylons appear)
+    ctx.save();
+    const giftScale = 1 - (0.44 * ease); // Shrinks from 1.0 -> 0.68
+    ctx.translate(x, y);
+    ctx.scale(giftScale, giftScale);
+    ctx.globalAlpha = 1 - (0.25 * ease);
+
     ctx.font = 'bold 22px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
 
-    const text = `${collectedGifts} / ${gifts.length}`;
+    const giftText = `${collectedGifts} / ${gifts.length}`;
     ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-    ctx.strokeText(text, x, y);
+    ctx.strokeStyle = '#000000';
+    ctx.strokeText(giftText, 0, 0);
 
     ctx.fillStyle = goldGiftsSpawned == true ? '#ffd700' : '#e9d5ff';
-    ctx.fillText(text, x, y);
-    // 2. Ability cooldown indicator right below the counter
+    ctx.fillText(giftText, 0, 0);
+    ctx.restore();
+
+    // 3. Ability cooldown indicator right below the counter
     ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
     const cdText = magnetCooldown > 0
         ? `[Q] MAGNET: ${(magnetCooldown / 60).toFixed(1)}s`
         : `[Q] MAGNET: READY`;
@@ -3756,7 +4893,6 @@ function drawGiftCounter(ctx) {
     ctx.strokeText(cdText, x, y + 22);
     ctx.fillStyle = magnetCooldown > 0 ? '#9ca3af' : '#ffd700';
     ctx.fillText(cdText, x, y + 22);
-
 
     ctx.restore();
 }
@@ -3960,7 +5096,15 @@ function drawBossTeleportShockwaves() {
     // BRANCH: THE SIMPLE SINGLE SHOCKWAVE RING ONLY
     // ------------------------------------------------------------------------
     if (boss.teleportIsSimple) {
-        let alpha = 1.0 - (t / boss.teleportMaxLife); 
+        let alpha = 0.8 - (t / boss.teleportMaxLife); 
+        let alpha0 = 1 - (t * 0.065);
+if (alpha0 > 0) {
+    let radius0 = 25 + (t * 65); // Starts larger (40) and expands faster (42) than Ring 1 (32)
+    ctx.beginPath();
+    ctx.arc(tx, ty, radius0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 0, 170, ${alpha0})`;
+    ctx.fill();
+}
         if (alpha > 0) {
             // Snappy radius calculation that explodes outward based on the shorter lifetime
             let radius = 5 + (t * (350 / boss.teleportMaxLife)); 
@@ -3985,6 +5129,15 @@ function drawBossTeleportShockwaves() {
     // BRANCH: YOUR EXACT SATURN MULTI-RING EFFECT UNTOUCHED
     // ------------------------------------------------------------------------
     else {
+// LARGE FAST TRANSLUCENT MAGENTA SPHERE
+let alpha0 = 0.8 - (t * 0.065);
+if (alpha0 > 0) {
+    let radius0 = 25 + (t * 65); // Starts larger (40) and expands faster (42) than Ring 1 (32)
+    ctx.beginPath();
+    ctx.arc(tx, ty, radius0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 0, 170, ${alpha0})`;
+    ctx.fill();
+}
         // RING 1: THE FAST KINETIC BLAST
         let alpha1 = 0.75 - (t * 0.05); 
         if (alpha1 > 0) {
@@ -4055,7 +5208,7 @@ function updateCamera() {
     // pahse 2 cutscene
     const isCutsceneActive = (phase === 4 && boss && boss.transitionTimer > 0);
     targetCameraX = isCutsceneActive ? (WORLD_WIDTH / 2) - (camera.width / 2) : playerCenterX - (camera.width / 2);
-    targetCameraY = isCutsceneActive ? (WORLD_HEIGHT/ 2) - (camera.height / 2) : playerCenterY - (camera.width / 2);
+    targetCameraY = isCutsceneActive ? (WORLD_HEIGHT/ 2) - (camera.height / 2) : playerCenterY - (camera.height / 2);
     // 3. SMOOTH GLIDING (LINEAR INTERPOLATION / LERP)
     // Instead of snapping instantly to the target, we find the distance between 
     // where the camera currently is, and where it wants to be, and move 10% (0.1) of the way.
@@ -4086,43 +5239,64 @@ function updateCamera() {
 }
 
 function drawMapBackground() {
-    
-    // Fill the massive arena with a dark void color
-    ctx.fillStyle = "#110b14"; 
-    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    /// p2 whie flash
+    if (isPhase2BgActive && phase2Bg.complete && phase2Bg.naturalWidth > 0) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        const cw = ctx.canvas.width;
+        const ch = ctx.canvas.height;
+        const iw = phase2Bg.naturalWidth;
+        const ih = phase2Bg.naturalHeight;
+
+        // Fills the entire screen cleanly regardless of camera zoom
+        const scale = Math.max(cw / iw, ch / ih);
+        const drawW = iw * scale;
+        const drawH = ih * scale;
+        const drawX = (cw - drawW) / 2;
+        const drawY = (ch - drawH) / 2;
+
+        ctx.drawImage(phase2Bg, drawX, drawY, drawW, drawH);
+        ctx.restore();
+    } else {
+        // Fill the massive arena with a dark void color
+        ctx.fillStyle = "#110b14"; 
+        ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+        // Draw grid lines every 100 pixels
+        ctx.strokeStyle = "rgba(159, 43, 104, 0.15)"; // Faint purple grid lines
+        ctx.lineWidth = 1;
+        
+        // Vertical lines
+        for (let x = 0; x <= WORLD_WIDTH; x += 100) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, WORLD_HEIGHT);
+            ctx.stroke();
+        }
+
+        // Horizontal lines
+        for (let y = 0; y <= WORLD_HEIGHT; y += 100) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(WORLD_WIDTH, y);
+            ctx.stroke();
+        }
+
+        // Draw a prominent border wall so players know where the arena ends
+        ctx.strokeStyle = "#9F2B68"; // Bright purple arena wall
+        ctx.lineWidth = 8;
+        ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    }
+
+    // White flash runs OUTSIDE the if/else so it works on top of BOTH backgrounds!
     if (whiteFlashAlpha > 0) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = `rgba(255, 255, 255, ${whiteFlashAlpha})`;
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-    whiteFlashAlpha = Math.max(0, whiteFlashAlpha - 0.006);
-}
-    // Draw grid lines every 100 pixels
-    ctx.strokeStyle = "rgba(159, 43, 104, 0.15)"; // Faint purple grid lines
-    ctx.lineWidth = 1;
-    
-    // Vertical lines
-    for (let x = 0; x <= WORLD_WIDTH; x += 100) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, WORLD_HEIGHT);
-        ctx.stroke();
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = `rgba(255, 255, 255, ${whiteFlashAlpha})`;
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.restore();
+        whiteFlashAlpha = Math.max(0, whiteFlashAlpha - 0.006);
     }
-
-    // Horizontal lines
-    for (let y = 0; y <= WORLD_HEIGHT; y += 100) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(WORLD_WIDTH, y);
-        ctx.stroke();
-    }
-
-    // Draw a prominent border wall so players know where the arena ends
-    ctx.strokeStyle = "#9F2B68"; // Bright purple arena wall
-    ctx.lineWidth = 8;
-    ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 }
 
 
@@ -4306,8 +5480,9 @@ function updatePlayerPos() {
     ctx.translate(-camera.x, -camera.y);
 
     // --- DRAW WORLD SPACE OBJECTS NOW ---
-    drawMapBackground();         
+    drawMapBackground();     
     drawBossCelestialAura(); 
+    updateAndDrawPylons(ctx, player);    
     updateAndDrawGifts(ctx, player);
     drawArrowIndicator(ctx, player.x + player.size / 2, player.y + player.size / 2, Math.atan2(boss.y + 225 - (player.y + player.size / 2), boss.x + 225 - (player.x + player.size / 2)), 60, '#c084fc', '#a855f7');
     drawTrackingArrows(ctx, player, boss);
@@ -4316,10 +5491,13 @@ function updatePlayerPos() {
     updateCircles();
     updateSpikySpheres();
     updateBossSwords();
+    updateSUPERCUTTER();
     updateFUTILE();
     drawBossTeleportShockwaves();
     checkAllPlayerHitboxes();
+    getShieldRGB();
     drawPlayerShields(ctx, player);
+    drawPlayerShieldPulse(ctx, player);
     drawGiftCounter(ctx);    
     drawLRSAlert(ctx);
     PhaseChange();
@@ -4352,7 +5530,7 @@ function updatePlayerPos() {
     spawnGifts(WORLD_WIDTH, WORLD_HEIGHT);
     updatePlayerPos();
     Music.currentTime = 180;
-    Music.volume = 0.2;
+    Music.volume = 0.25;
     Music.loop = true;
 window.addEventListener('pointerdown', () => Music.play(), { once: true });
 window.addEventListener('keydown', () => Music.play(), { once: true });
